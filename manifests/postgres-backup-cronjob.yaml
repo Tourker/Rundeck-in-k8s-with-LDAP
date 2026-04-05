@@ -1,0 +1,67 @@
+---
+
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: postgres-backup-pv
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-retain
+  hostPath:
+    path: /mnt/k3s/backups/postgres                  # Путь на ноде, который будет монтироваться
+---
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-backup-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: local-retain
+---
+
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+spec:
+  schedule: "0 2 */7 * *"                             # Задача на каждые 7 дней в 2:00
+  successfulJobsHistoryLimit: 3                       
+  failedJobsHistoryLimit: 2                           
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: pg-backup
+              image: postgres:15
+              env:
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-secret
+                      key: POSTGRES_PASSWORD
+              command:
+                - /bin/bash
+                - -c
+                - |
+                  mkdir -p /backup
+                  BACKUP_FILE="/backup/rundeck-backup-$(date +'%Y-%m-%d_%H:%M').sql"
+                  pg_dump -h postgres -U rundeck -d rundeck -F c -f "$BACKUP_FILE"
+                  echo "Бэкап успешно создан: $BACKUP_FILE"
+              volumeMounts:
+                - name: backup-volume
+                  mountPath: /backup
+          restartPolicy: OnFailure
+          volumes:
+            - name: backup-volume
+              persistentVolumeClaim:
+                claimName: postgres-backup-pvc

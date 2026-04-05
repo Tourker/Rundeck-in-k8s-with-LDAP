@@ -1,0 +1,34 @@
+namespace: rundeck
+
+postgres:
+  image: postgres:15
+  database: rundeck
+  user: rundeck
+  password: rundeckpass
+  storage: 5Gi
+
+ldap:
+  enabled: true  # Есть 2 вариации: true - используем OpenLDAP, false - подключаем внешний LDAP
+  internal:
+    image: osixia/openldap:1.5.0 # Образ OpenLDAP
+    organization: "Example Inc." # Организация
+    domain: "example.com" # Домен
+    adminPassword: adminpassword # Пароль администратора админа
+    storage: 
+      data: 2Gi # Размер тома для хранения данных OpenLDAP
+      config: 1Gi # Размер тома для хранения конфигов OpenLDAP
+  external:
+    url: "ldap://external-ldap.example.com:389" # адрес LDAP
+    bindDN: "cn=admin,dc=example,dc=com"
+    bindPassword: "externalpassword"
+    userBaseDN: "ou=users,dc=example,dc=com"
+    roleBaseDN: "ou=groups,dc=example,dc=com"
+
+rundeck:
+  image: rundeck:latest
+  url: "http://127.0.0.1"
+
+storageClass:
+  postgres: local-retain
+  openldap: local-retain
+  rundeck: ""

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: rundeck-stack-with-LDAP
+description: Rundeck + PostgreSQL + (optional) OpenLDAP
+type: application
+version: 1.0.0
+appVersion: "5.18.0"

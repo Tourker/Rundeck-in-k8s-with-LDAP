@@ -1,0 +1,47 @@
+---
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgres-restore
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: pg-restore
+          image: postgres:15
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              BACKUP_DIR="/backup"
+              echo "Поиск последнего дампа в $BACKUP_DIR..."
+              LATEST_BACKUP=$(ls -t $BACKUP_DIR/rundeck-backup-*.sql | head -n 1)
+              if [ -z "$LATEST_BACKUP" ]; then
+                echo "Дамп не найден в $BACKUP_DIR"
+                exit 1
+              fi
+              echo "Найден: $LATEST_BACKUP"
+              echo "Начинаем восстановление базы данных Rundeck..."
+              # Удаляем существующие соединения и пересоздаём базу
+              psql -h postgres -U rundeck -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='rundeck';" || true
+              psql -h postgres -U rundeck -d postgres -c "DROP DATABASE IF EXISTS rundeck;"
+              psql -h postgres -U rundeck -d postgres -c "CREATE DATABASE rundeck OWNER rundeck;"
+              # Восстанавливаем дамп
+              pg_restore -h postgres -U rundeck -d rundeck -F c "$LATEST_BACKUP"
+              echo "База данных успешно восстановлена"
+          volumeMounts:
+            - name: backup-volume
+              mountPath: /backup
+      volumes:
+        - name: backup-volume
+          persistentVolumeClaim:
+            claimName: postgres-backup-pvc

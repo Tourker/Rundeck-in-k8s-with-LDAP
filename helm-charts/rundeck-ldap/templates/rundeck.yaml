@@ -1,0 +1,103 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rundeck
+  namespace: {{ .Values.namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rundeck
+  template:
+    metadata:
+      labels:
+        app: rundeck
+    spec:
+      containers:
+        - name: rundeck
+          image: {{ .Values.rundeck.image }}
+          ports:
+            - containerPort: 4440
+          env:
+            - name: RUNDECK_GRAILS_URL
+              value: {{ .Values.rundeck.url | quote }}
+            - name: RUNDECK_DATABASE_DRIVER
+              value: "org.postgresql.Driver"
+            - name: RUNDECK_DATABASE_URL
+              value: "jdbc:postgresql://postgres:5432/{{ .Values.postgres.database }}"
+            - name: RUNDECK_DATABASE_USERNAME
+              value: {{ .Values.postgres.user }}
+            - name: RUNDECK_DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+            - name: RUNDECK_JAAS_MODULES_0
+              value: "JettyCachingLdapLoginModule"
+            - name: RUNDECK_JAAS_LDAP_FLAG
+              value: "required"
+{{- if .Values.ldap.enabled }}
+            - name: RUNDECK_JAAS_LDAP_PROVIDERURL
+              value: "ldap://openldap:389"
+            - name: RUNDECK_JAAS_LDAP_BINDDN
+              value: "cn=admin,dc=example,dc=com"
+            - name: RUNDECK_JAAS_LDAP_BINDPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ldap-secret
+                  key: LDAP_ADMIN_PASSWORD
+            - name: RUNDECK_JAAS_LDAP_USERBASEDN
+              value: "ou=users,dc=example,dc=com"
+            - name: RUNDECK_JAAS_LDAP_USERRDNATTRIBUTE
+              value: "uid"
+            - name: RUNDECK_JAAS_LDAP_USERIDATTRIBUTE
+              value: "uid"
+            - name: RUNDECK_JAAS_LDAP_USEROBJECTCLASS
+              value: "inetOrgPerson"
+            - name: RUNDECK_JAAS_LDAP_ROLENAMEATTRIBUTE
+              value: "cn"
+            - name: RUNDECK_JAAS_LDAP_ROLEMEMBERATTRIBUTE
+              value: "member"
+            - name: RUNDECK_JAAS_LDAP_ROLEOBJECTCLASS
+              value: "groupOfNames"
+            - name: RUNDECK_JAAS_LDAP_ROLEBASEDN
+              value: "ou=groups,dc=example,dc=com"
+{{- else }}
+            - name: RUNDECK_JAAS_LDAP_PROVIDERURL
+              value: {{ .Values.ldap.external.url | quote }}
+            - name: RUNDECK_JAAS_LDAP_BINDDN
+              value: {{ .Values.ldap.external.bindDN | quote }}
+            - name: RUNDECK_JAAS_LDAP_BINDPASSWORD
+              value: {{ .Values.ldap.external.bindPassword | quote }}
+            - name: RUNDECK_JAAS_LDAP_USERBASEDN
+              value: {{ .Values.ldap.external.userBaseDN | quote }}
+            - name: RUNDECK_JAAS_LDAP_ROLEBASEDN
+              value: {{ .Values.ldap.external.roleBaseDN | quote }}
+            - name: RUNDECK_JAAS_LDAP_USERRDNATTRIBUTE
+              value: "uid"
+            - name: RUNDECK_JAAS_LDAP_USERIDATTRIBUTE
+              value: "uid"
+            - name: RUNDECK_JAAS_LDAP_USEROBJECTCLASS
+              value: "inetOrgPerson"
+            - name: RUNDECK_JAAS_LDAP_ROLENAMEATTRIBUTE
+              value: "cn"
+            - name: RUNDECK_JAAS_LDAP_ROLEMEMBERATTRIBUTE
+              value: "member"
+            - name: RUNDECK_JAAS_LDAP_ROLEOBJECTCLASS
+              value: "groupOfNames"
+{{- end }}
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: rundeck
+  namespace: {{ .Values.namespace }}
+spec:
+  type: NodePort
+  selector:
+    app: rundeck
+  ports:
+    - name: http
+      port: 4440
+      targetPort: 4440

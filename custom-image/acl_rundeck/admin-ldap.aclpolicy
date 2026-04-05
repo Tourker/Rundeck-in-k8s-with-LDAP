@@ -1,0 +1,68 @@
+description: Полные админские права
+context:
+  project: '.*'
+for:
+  resource:
+    - equals:
+        kind: job
+      allow: [create,read,update,delete,run,runAs,kill,killAs,toggle_schedule,toggle_execution]
+    - equals:
+        kind: node
+      allow: [read,create,update,refresh]
+    - equals:
+        kind: event
+      allow: [read,create]
+    - equals:
+        kind: webhook
+      allow: [create,read,update,delete,admin]
+    - equals:
+        kind: calendar
+      allow: [create,read,update,delete]
+  adhoc:
+    - allow: [read,run,runAs,kill,killAs]
+  job:
+    - allow: [create,read,update,delete,run,runAs,kill,killAs,toggle_schedule,toggle_execution]
+  node:
+    - allow: [read,run]
+  webhook:
+    - allow: [create,read,update,delete,admin]
+by:
+  group: 'Admins'
+
+---
+
+description: Полные админские права на уровне приложения
+context:
+  application: 'rundeck'
+for:
+  resource:
+    - equals:
+        kind: project
+      allow: [create,delete,configure,read]
+    - equals:
+        kind: system
+      allow: [read,enable_executions,disable_executions,admin]
+    - equals:
+        kind: system_acl
+      allow: [read,create,update,delete,admin]
+    - equals:
+        kind: user
+      allow: [admin]
+    - equals:
+        kind: apitoken
+      allow: [create,read,update,delete,admin,generate_service_token]
+    - equals:
+        kind: job
+      allow: [create,read,update,delete,run,runAs,kill,killAs,toggle_schedule,toggle_execution]
+  project:
+    - match:
+        name: '.*'
+      allow: [read,import,export,configure,delete,promote,admin]
+  project_acl:
+    - match:
+        name: '.*'
+      allow: [read,create,update,delete,admin]
+  storage:
+    - allow: [read,create,update,delete]
+by:
+  group: 'Admins'

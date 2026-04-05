@@ -1,0 +1,70 @@
+{{- if .Values.ldap.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: openldap
+  namespace: {{ .Values.namespace }}
+spec:
+  selector:
+    matchLabels:
+      app: openldap
+  serviceName: openldap
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: openldap
+    spec:
+      containers:
+        - name: openldap
+          image: {{ .Values.ldap.internal.image }}
+          ports:
+            - containerPort: 389
+          env:
+            - name: LDAP_ORGANISATION
+              value: {{ .Values.ldap.internal.organization | quote }}
+            - name: LDAP_DOMAIN
+              value: {{ .Values.ldap.internal.domain | quote }}
+            - name: LDAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ldap-secret
+                  key: LDAP_ADMIN_PASSWORD
+            - name: LDAP_RFC2307BIS_SCHEMA
+              value: "true"
+          volumeMounts:
+            - name: openldap-data
+              mountPath: /var/lib/ldap
+            - name: openldap-config
+              mountPath: /etc/ldap/slapd.d
+  volumeClaimTemplates:
+    - metadata:
+        name: openldap-data
+      spec:
+        storageClassName: {{ default "" .Values.storageClass.openldap | quote }}
+        accessModes: [ "ReadWriteOnce" ]
+        resources:
+          requests:
+            storage: {{ .Values.ldap.internal.storage.data }}
+    - metadata:
+        name: openldap-config
+      spec:
+        storageClassName: {{ default "" .Values.storageClass.openldap | quote }}
+        accessModes: [ "ReadWriteOnce" ]
+        resources:
+          requests:
+            storage: {{ .Values.ldap.internal.storage.config }}
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: openldap
+  namespace: {{ .Values.namespace }}
+spec:
+  ports:
+    - port: 389
+      targetPort: 389
+  selector:
+    app: openldap
+{{- end }}
